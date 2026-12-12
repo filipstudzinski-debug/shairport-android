@@ -190,30 +190,26 @@ class PlayerActivity : Activity() {
             }
         }
 
-        // Each line centered under the one above; the block sits right beside the artwork.
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(margin, 0, 0, 0)
-            for (view in listOf(songTitle, artist, album)) {
-                view.gravity = Gravity.CENTER
-                addView(view, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-            }
+            gravity = Gravity.CENTER_VERTICAL
+            // The bottom padding keeps the text a little above the artwork's middle.
+            setPadding(margin, 0, 0, short / 5)
+            val wide = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+            for (view in listOf(songTitle, artist, album)) addView(view, LinearLayout.LayoutParams(wide))
         }
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(art, LinearLayout.LayoutParams(side, side))
-            addView(details, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        }
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
             setPadding(margin, margin, margin, margin)
-            addView(row, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(progressBar, LinearLayout.LayoutParams(MATCH_PARENT, short / 32))
+            addView(art, LinearLayout.LayoutParams(side, side))
+            addView(details, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         }
         return FrameLayout(this).apply {
             addView(ambient, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(page, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(row, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            val bar = FrameLayout.LayoutParams(MATCH_PARENT, short / 32, Gravity.BOTTOM)
+            bar.setMargins(margin, 0, margin, margin)
+            addView(progressBar, bar)
         }
     }
 
