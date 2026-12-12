@@ -50,6 +50,7 @@ class ReceiverService : Service() {
     private var engineConfig: String? = null
     /** Retry unavailable root on the next receiver start, or an explicit AirPlay 2 request. */
     private var rootUnavailable = false
+    private var wasPlaying = false
     /** Optional root features; closing stdin restores Wi-Fi and stops NQPTP. */
     @Volatile private var rootHelper: Process? = null
     /** Worker tasks queued before onDestroy must not start an engine afterwards. */
@@ -66,6 +67,7 @@ class ReceiverService : Service() {
                     track?.getString(MediaMetadata.METADATA_KEY_ALBUM),
                 )
                 nowPlaying.update(data)
+                showPlayer(data)
             }
             EngineService.MSG_ADVERTISED -> EngineStatus.advertised(message.arg1 != 0, message.arg2 != 0)
         }
@@ -106,6 +108,7 @@ class ReceiverService : Service() {
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
         if (BuildConfig.DIAGNOSTIC_LOGS) Log.i(TAG, "Setting changed key=$key")
         if (key == Prefs.RECEIVER_ENABLED && !preferences.getBoolean(Prefs.RECEIVER_ENABLED, true)) stopSelf()
+        else if (key == Prefs.PLAYER_SCREEN) Unit // read when playback next starts
         else if (key == Prefs.NOW_PLAYING) nowPlaying.enabled = preferences.getBoolean(Prefs.NOW_PLAYING, false)
         else onWorker { startEngine() } // no-op unless the resulting configuration changed
     }
@@ -168,6 +171,33 @@ class ReceiverService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** Hands the track to the player screen, and opens that screen when playback starts. */
+    private fun showPlayer(data: Bundle) {
+        PlayerState.publish(data, ::remote)
+        val playing = data.getInt(NowPlaying.KEY_STATE) == PlaybackState.STATE_PLAYING
+        val started = playing && !wasPlaying
+        wasPlaying = playing
+        if (!started || PlayerState.visible || !Prefs.get(this).getBoolean(Prefs.PLAYER_SCREEN, true)) return
+        onWorker { openPlayer() }
+    }
+
+    /**
+     * Android 10+ stops a service opening screens from the background; root (needed for AirPlay 2
+     * anyway) may. Without root, try directly: that works up to Android 9.
+     */
+    private fun openPlayer() {
+        val component = "$packageName/${PlayerActivity::class.java.name}"
+        val user = android.os.Process.myUid() / PER_USER_RANGE
+        val opened = !rootUnavailable && runCatching {
+            val process = ProcessBuilder("su", "-c", "am start --user $user -n $component").start()
+            process.waitFor(ROOT_STOP_TIMEOUT_S, TimeUnit.SECONDS) && process.exitValue() == 0
+        }.getOrDefault(false)
+        if (!opened) {
+            runCatching { startActivity(Intent(this, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { Log.w(TAG, "Could not open the player screen", it) }
+        }
+    }
 
     /** A [NowPlaying] command for the engine's remote control (Engine.remote checks it). */
     private fun remote(command: Int) {
@@ -272,7 +302,10 @@ class ReceiverService : Service() {
         engineControl = null
         engineConfig = null
         EngineStatus.engineStopped()
-        main.post { nowPlaying.update(Bundle.EMPTY) } // the engine says nothing more
+        main.post { // the engine says nothing more
+            nowPlaying.update(Bundle.EMPTY)
+            showPlayer(Bundle.EMPTY)
+        }
         awaitEngineExit()
         stopRoot(rootHelper)
     }

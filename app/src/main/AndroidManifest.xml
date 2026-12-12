@@ -28,6 +28,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Full-screen player. Not exported: the service opens it through su. -->
+        <activity
+            android:name=".PlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
         <!-- adb configuration (README); DUMP = adb shell or the system only. -->
         <receiver
             android:name=".SettingsReceiver"

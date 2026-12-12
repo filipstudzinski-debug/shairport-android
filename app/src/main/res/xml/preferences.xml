@@ -45,6 +45,18 @@
             android:key="now_playing"
             android:summary="@string/now_playing_summary"
             android:title="@string/now_playing_title" />
+        <SwitchPreference
+            android:key="player_screen"
+            android:summary="@string/player_screen_summary"
+            android:title="@string/player_screen_title" />
+        <Preference
+            android:key="open_player"
+            android:persistent="false"
+            android:title="@string/open_player_title">
+            <intent
+                android:targetClass="com.hkfuertes.shairport.PlayerActivity"
+                android:targetPackage="com.hkfuertes.shairport" />
+        </Preference>
     </PreferenceCategory>
 
     <PreferenceCategory
