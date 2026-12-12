@@ -6,9 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
-import android.graphics.drawable.ClipDrawable
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.LayerDrawable
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
@@ -28,7 +25,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -43,7 +39,7 @@ class PlayerActivity : Activity() {
     private lateinit var songTitle: TextView
     private lateinit var artist: TextView
     private lateinit var album: TextView
-    private lateinit var progressBar: ProgressBar
+    private lateinit var progressBar: ProgressLine
     private val handler = Handler(Looper.getMainLooper())
     private val progress = NowPlaying.Progress()
     private var artPath: String? = null
@@ -73,14 +69,6 @@ class PlayerActivity : Activity() {
 
     override fun onTouchEvent(event: MotionEvent) = gestures.onTouchEvent(event) || super.onTouchEvent(event)
 
-    private val tick = object : Runnable {
-        override fun run() {
-            showProgress()
-            // Fast while playing so the bar glides; nothing moves otherwise.
-            handler.postDelayed(this, if (playing) 50L else 500L)
-        }
-    }
-
     /** Nothing has played for a while: stop holding the screen on. */
     private val sleep = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
@@ -97,7 +85,6 @@ class PlayerActivity : Activity() {
         PlayerState.visible = true
         PlayerState.listener = ::show
         show()
-        handler.post(tick)
     }
 
     override fun onStop() {
@@ -167,11 +154,15 @@ class PlayerActivity : Activity() {
     }
 
     private fun showProgress() {
+        progressBar.visibility = if (duration > 0 && progress.position >= 0) View.VISIBLE else View.INVISIBLE
+        progressBar.moving = playing
+    }
+
+    private fun fraction(): Float {
         var position = progress.position
-        if (position >= 0 && playing) position += SystemClock.elapsedRealtime() - progress.at
-        val known = duration > 0 && position >= 0
-        progressBar.visibility = if (known) View.VISIBLE else View.INVISIBLE
-        if (known) progressBar.progress = (position.coerceAtMost(duration) * BAR_STEPS / duration).toInt()
+        if (position < 0 || duration <= 0) return 0f
+        if (playing) position += SystemClock.elapsedRealtime() - progress.at
+        return (position.toDouble() / duration).toFloat()
     }
 
     private fun text(size: Float, alpha: Int, lines: Int) = TextView(this).apply {
@@ -189,7 +180,7 @@ class PlayerActivity : Activity() {
         val side = short * 5 / 8
         val unit = short / metrics.scaledDensity / 100 // 1% of the height, in sp
 
-        ambient = AmbientView(this)
+        ambient = AmbientView(this).apply { setLayerType(View.LAYER_TYPE_HARDWARE, null) }
         art = ImageView(this).apply {
             setBackgroundColor(0x33000000)
             imageTintList = null
@@ -204,19 +195,7 @@ class PlayerActivity : Activity() {
         songTitle = text(unit * 8, 255, 2).apply { typeface = Typeface.DEFAULT_BOLD }
         artist = text(unit * 6, 220, 1)
         album = text(unit * 5, 160, 1)
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = BAR_STEPS
-            // Own drawable: the theme's draws a thin line whatever the view's height.
-            progressDrawable = LayerDrawable(
-                arrayOf(
-                    ColorDrawable(0x55FFFFFF),
-                    ClipDrawable(ColorDrawable(Color.WHITE), Gravity.START, ClipDrawable.HORIZONTAL),
-                ),
-            ).apply {
-                setId(0, android.R.id.background)
-                setId(1, android.R.id.progress)
-            }
-        }
+        progressBar = ProgressLine(this).apply { fraction = ::fraction }
 
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -242,7 +221,6 @@ class PlayerActivity : Activity() {
     }
 
     private companion object {
-        const val BAR_STEPS = 10_000 // finer than the screen has pixels
         const val IDLE_MS = 5 * 60_000L
     }
 }
