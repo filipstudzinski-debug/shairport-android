@@ -76,7 +76,8 @@ class PlayerActivity : Activity() {
     private val tick = object : Runnable {
         override fun run() {
             showProgress()
-            handler.postDelayed(this, 500)
+            // Fast while playing so the bar glides; nothing moves otherwise.
+            handler.postDelayed(this, if (playing) 50L else 500L)
         }
     }
 
@@ -170,7 +171,7 @@ class PlayerActivity : Activity() {
         if (position >= 0 && playing) position += SystemClock.elapsedRealtime() - progress.at
         val known = duration > 0 && position >= 0
         progressBar.visibility = if (known) View.VISIBLE else View.INVISIBLE
-        if (known) progressBar.progress = (position.coerceAtMost(duration) * 1000 / duration).toInt()
+        if (known) progressBar.progress = (position.coerceAtMost(duration) * BAR_STEPS / duration).toInt()
     }
 
     private fun text(size: Float, alpha: Int, lines: Int) = TextView(this).apply {
@@ -204,7 +205,7 @@ class PlayerActivity : Activity() {
         artist = text(unit * 6, 220, 1)
         album = text(unit * 5, 160, 1)
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000
+            max = BAR_STEPS
             // Own drawable: the theme's draws a thin line whatever the view's height.
             progressDrawable = LayerDrawable(
                 arrayOf(
@@ -234,13 +235,14 @@ class PlayerActivity : Activity() {
         return FrameLayout(this).apply {
             addView(ambient, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(row, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            val bar = FrameLayout.LayoutParams(MATCH_PARENT, short / 32, Gravity.BOTTOM)
+            val bar = FrameLayout.LayoutParams(MATCH_PARENT, short / 96, Gravity.BOTTOM)
             bar.setMargins(margin, 0, margin, margin)
             addView(progressBar, bar)
         }
     }
 
     private companion object {
+        const val BAR_STEPS = 10_000 // finer than the screen has pixels
         const val IDLE_MS = 5 * 60_000L
     }
 }
