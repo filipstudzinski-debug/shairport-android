@@ -174,7 +174,7 @@ class ReceiverService : Service() {
 
     /** Hands the track to the player screen, and opens that screen when playback starts. */
     private fun showPlayer(data: Bundle) {
-        PlayerState.publish(data)
+        PlayerState.publish(data, ::remote)
         val playing = data.getInt(NowPlaying.KEY_STATE) == PlaybackState.STATE_PLAYING
         val started = playing && !wasPlaying
         wasPlaying = playing

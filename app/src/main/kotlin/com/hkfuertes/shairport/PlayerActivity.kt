@@ -17,7 +17,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.TextUtils
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -28,10 +30,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
  * Artwork with song, artist and album beside it and a progress bar along the bottom, over
- * [AmbientView]. Volume has no control here: the sender's buttons move it through VolumeSync.
+ * [AmbientView]. No buttons: tap to pause or play, swipe left for the next song and right for the
+ * previous one. The sender's volume buttons work through VolumeSync.
  */
 class PlayerActivity : Activity() {
     private lateinit var ambient: AmbientView
@@ -45,6 +49,29 @@ class PlayerActivity : Activity() {
     private var artPath: String? = null
     private var playing = false
     private var duration = 0L
+
+    private val gestures by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+
+            override fun onSingleTapUp(e: MotionEvent) = send(if (playing) NowPlaying.PAUSE else NowPlaying.PLAY)
+
+            override fun onFling(first: MotionEvent?, last: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                val dx = last.x - (first ?: return false).x
+                // Mostly sideways and a fair distance, so a shaky tap or a vertical swipe does nothing.
+                if (abs(dx) < window.decorView.width / 8 || abs(dx) < abs(last.y - first.y)) return false
+                return send(if (dx < 0) NowPlaying.NEXT else NowPlaying.PREVIOUS)
+            }
+        })
+    }
+
+    /** Ignored unless the sender can be controlled. */
+    private fun send(command: Int): Boolean {
+        if (PlayerState.data.getBoolean(NowPlaying.KEY_REMOTE)) PlayerState.remote(command)
+        return true
+    }
+
+    override fun onTouchEvent(event: MotionEvent) = gestures.onTouchEvent(event) || super.onTouchEvent(event)
 
     private val tick = object : Runnable {
         override fun run() {

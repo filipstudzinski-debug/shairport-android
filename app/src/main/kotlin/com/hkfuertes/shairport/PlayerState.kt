@@ -6,11 +6,14 @@ import android.os.Bundle
 object PlayerState {
     var data: Bundle = Bundle.EMPTY
         private set
+    var remote: (Int) -> Unit = {}
+        private set
     var listener: (() -> Unit)? = null
     var visible = false
 
-    fun publish(data: Bundle) {
+    fun publish(data: Bundle, remote: (Int) -> Unit) {
         this.data = data
+        this.remote = remote
         listener?.invoke()
     }
 }
