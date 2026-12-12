@@ -51,7 +51,6 @@
     <string name="player_screen_summary">Opens artwork and song details when music starts.</string>
     <string name="open_player_title">Open player</string>
     <string name="player_waiting">Ready to AirPlay</string>
-    <string name="player_volume">Volume</string>
     <string name="now_playing_channel_name">Now playing</string>
     <string name="now_playing_previous">Previous</string>
     <string name="now_playing_play">Play</string>

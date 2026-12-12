@@ -1,20 +1,17 @@
 package com.hkfuertes.shairport
 
 import android.app.Activity
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,16 +24,14 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.SeekBar
 import android.widget.TextView
 
 /**
- * Artwork, song, artist, album, progress, transport buttons and volume over [AmbientView]. The
- * slider is Android's music volume, which VolumeSync links with the sender's (AirPlay 2: both ways).
+ * Artwork with song, artist and album beside it and a progress bar along the bottom, over
+ * [AmbientView]. Volume has no control here: the sender's buttons move it through VolumeSync.
  */
 class PlayerActivity : Activity() {
     private lateinit var ambient: AmbientView
@@ -45,10 +40,6 @@ class PlayerActivity : Activity() {
     private lateinit var artist: TextView
     private lateinit var album: TextView
     private lateinit var progressBar: ProgressBar
-    private lateinit var controls: LinearLayout
-    private lateinit var playPause: ImageButton
-    private lateinit var volume: SeekBar
-    private lateinit var audio: AudioManager
     private val handler = Handler(Looper.getMainLooper())
     private val progress = NowPlaying.Progress()
     private var artPath: String? = null
@@ -65,38 +56,25 @@ class PlayerActivity : Activity() {
     /** Nothing has played for a while: stop holding the screen on. */
     private val sleep = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
-    private val volumeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = showVolume()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         volumeControlStream = AudioManager.STREAM_MUSIC
-        audio = getSystemService(AudioManager::class.java)
         setContentView(build())
     }
 
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(volumeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(volumeReceiver, filter)
-        }
         PlayerState.visible = true
         PlayerState.listener = ::show
         show()
-        showVolume()
         handler.post(tick)
     }
 
     override fun onStop() {
         PlayerState.visible = false
         PlayerState.listener = null
-        unregisterReceiver(volumeReceiver)
         handler.removeCallbacksAndMessages(null)
         super.onStop()
     }
@@ -121,8 +99,6 @@ class PlayerActivity : Activity() {
         line(album, data.getString(MediaMetadata.METADATA_KEY_ALBUM).takeIf { name != null })
         showArt(data.getString(MediaMetadata.METADATA_KEY_ART_URI)?.removePrefix("file://").takeIf { name != null })
 
-        controls.visibility = if (name != null && data.getBoolean(NowPlaying.KEY_REMOTE)) View.VISIBLE else View.GONE
-        playPause.setImageResource(if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
         showProgress()
 
         handler.removeCallbacks(sleep)
@@ -170,24 +146,11 @@ class PlayerActivity : Activity() {
         if (known) progressBar.progress = (position.coerceAtMost(duration) * 1000 / duration).toInt()
     }
 
-    private fun showVolume() {
-        volume.max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        volume.progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-    }
-
     private fun text(size: Float, alpha: Int, lines: Int) = TextView(this).apply {
         textSize = size
         setTextColor(Color.argb(alpha, 255, 255, 255))
         maxLines = lines
         ellipsize = TextUtils.TruncateAt.END
-    }
-
-    private fun button(icon: Int, label: Int, action: () -> Unit) = ImageButton(this).apply {
-        setImageResource(icon)
-        imageTintList = ColorStateList.valueOf(Color.WHITE)
-        setBackgroundResource(android.R.drawable.list_selector_background)
-        contentDescription = getString(label)
-        setOnClickListener { action() }
     }
 
     /** Sized from the screen's height, so it fits the Echo Show 5's 960x480 whatever its density. */
@@ -215,47 +178,42 @@ class PlayerActivity : Activity() {
         album = text(unit * 5, 160, 1)
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
-            progressTintList = ColorStateList.valueOf(Color.WHITE)
-        }
-        playPause = button(android.R.drawable.ic_media_pause, R.string.now_playing_pause) {
-            PlayerState.remote(if (playing) NowPlaying.PAUSE else NowPlaying.PLAY)
-        }
-        controls = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            val size = LinearLayout.LayoutParams(short / 6, short / 7)
-            addView(button(android.R.drawable.ic_media_previous, R.string.now_playing_previous) { PlayerState.remote(NowPlaying.PREVIOUS) }, size)
-            addView(playPause, size)
-            addView(button(android.R.drawable.ic_media_next, R.string.now_playing_next) { PlayerState.remote(NowPlaying.NEXT) }, size)
-        }
-        volume = SeekBar(this).apply {
-            progressTintList = ColorStateList.valueOf(Color.WHITE)
-            thumbTintList = ColorStateList.valueOf(Color.WHITE)
-            contentDescription = getString(R.string.player_volume)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                    if (fromUser) audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-                }
-                override fun onStartTrackingTouch(bar: SeekBar) = Unit
-                override fun onStopTrackingTouch(bar: SeekBar) = Unit
-            })
+            // Own drawable: the theme's draws a thin line whatever the view's height.
+            progressDrawable = LayerDrawable(
+                arrayOf(
+                    ColorDrawable(0x55FFFFFF),
+                    ClipDrawable(ColorDrawable(Color.WHITE), Gravity.START, ClipDrawable.HORIZONTAL),
+                ),
+            ).apply {
+                setId(0, android.R.id.background)
+                setId(1, android.R.id.progress)
+            }
         }
 
+        // Each line centered under the one above; the block sits right beside the artwork.
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             setPadding(margin, 0, 0, 0)
-            val wide = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-            for (view in listOf(songTitle, artist, album, progressBar, controls, volume)) addView(view, LinearLayout.LayoutParams(wide))
+            for (view in listOf(songTitle, artist, album)) {
+                view.gravity = Gravity.CENTER
+                addView(view, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            }
         }
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(margin, margin, margin, margin)
             addView(art, LinearLayout.LayoutParams(side, side))
-            addView(details, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            addView(details, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(margin, margin, margin, margin)
+            addView(row, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(progressBar, LinearLayout.LayoutParams(MATCH_PARENT, short / 32))
         }
         return FrameLayout(this).apply {
             addView(ambient, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(row, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(page, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
     }
 
