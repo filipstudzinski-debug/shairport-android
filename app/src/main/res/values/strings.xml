@@ -49,6 +49,8 @@
     <string name="now_playing_summary">The track, its artwork and progress in a notification, also on the lock screen. Its controls work with AirPlay 2.</string>
     <string name="player_screen_title">Full-screen player</string>
     <string name="player_screen_summary">Opens artwork and song details when music starts.</string>
+    <string name="lock_volume_keys_title">Lock volume buttons</string>
+    <string name="lock_volume_keys_summary">The device\'s own buttons do nothing on the player screen. Volume is set from your phone.</string>
     <string name="open_player_title">Open player</string>
     <string name="player_waiting">Ready to AirPlay</string>
     <string name="now_playing_channel_name">Now playing</string>

@@ -108,7 +108,7 @@ class ReceiverService : Service() {
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
         if (BuildConfig.DIAGNOSTIC_LOGS) Log.i(TAG, "Setting changed key=$key")
         if (key == Prefs.RECEIVER_ENABLED && !preferences.getBoolean(Prefs.RECEIVER_ENABLED, true)) stopSelf()
-        else if (key == Prefs.PLAYER_SCREEN) Unit // read when playback next starts
+        else if (key == Prefs.PLAYER_SCREEN || key == Prefs.LOCK_VOLUME_KEYS) Unit // read when playback next starts
         else if (key == Prefs.NOW_PLAYING) nowPlaying.enabled = preferences.getBoolean(Prefs.NOW_PLAYING, false)
         else onWorker { startEngine() } // no-op unless the resulting configuration changed
     }

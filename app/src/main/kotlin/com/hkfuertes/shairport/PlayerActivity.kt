@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.text.TextUtils
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -65,6 +66,19 @@ class PlayerActivity : Activity() {
     private fun send(command: Int): Boolean {
         if (PlayerState.data.getBoolean(NowPlaying.KEY_REMOTE)) PlayerState.remote(command)
         return true
+    }
+
+    /**
+     * The device's own volume buttons do nothing while this screen is showing, so only the sender
+     * changes the volume (VolumeSync carries that to Android's music volume). Swallowing both the
+     * press and the release keeps the system from showing its volume bar.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        if (volumeKey && Prefs.get(this).getBoolean(Prefs.LOCK_VOLUME_KEYS, true)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onTouchEvent(event: MotionEvent) = gestures.onTouchEvent(event) || super.onTouchEvent(event)

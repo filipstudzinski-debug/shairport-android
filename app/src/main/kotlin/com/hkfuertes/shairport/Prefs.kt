@@ -24,6 +24,9 @@ object Prefs {
     /** Full-screen player (PlayerActivity) that opens when music starts; no engine restart. */
     const val PLAYER_SCREEN = "player_screen"
 
+    /** The device's volume buttons are ignored while the player screen is showing; read per key press. */
+    const val LOCK_VOLUME_KEYS = "lock_volume_keys"
+
     /** What classic AirPlay advertises: the model choice only applies to AirPlay 2. */
     const val GENERIC_MODEL = "ShairportSync"
 
@@ -38,6 +41,7 @@ object Prefs {
         LINK_STREAM_VOLUME to true,
         NOW_PLAYING to false,
         PLAYER_SCREEN to true,
+        LOCK_VOLUME_KEYS to true,
     )
 
     /** Volume on STREAM_MUSIC, not in the PCM; the audio tap's app gets it as the volume to play at. */

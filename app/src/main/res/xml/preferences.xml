@@ -49,6 +49,10 @@
             android:key="player_screen"
             android:summary="@string/player_screen_summary"
             android:title="@string/player_screen_title" />
+        <SwitchPreference
+            android:key="lock_volume_keys"
+            android:summary="@string/lock_volume_keys_summary"
+            android:title="@string/lock_volume_keys_title" />
         <Preference
             android:key="open_player"
             android:persistent="false"
